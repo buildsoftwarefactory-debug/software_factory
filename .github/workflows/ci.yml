@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Install, lint, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for a Node project
+        id: project
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No package.json yet, skipping the remaining steps."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.project.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.project.outputs.present == 'true'
+        run: npm ci
+
+      - name: Lint
+        if: steps.project.outputs.present == 'true'
+        run: npm run lint --if-present
+
+      - name: Test
+        if: steps.project.outputs.present == 'true'
+        run: npm test --if-present
+
+      - name: Build
+        if: steps.project.outputs.present == 'true'
+        run: npm run build
