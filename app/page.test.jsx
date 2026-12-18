@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   window.localStorage.clear();
 });
 
@@ -71,18 +72,24 @@ describe("Todo app", () => {
     expect(screen.getByText("Buy milk")).toBeInTheDocument();
   });
 
-  it("ignores empty and whitespace-only input", async () => {
+  it("ignores empty and whitespace-only input without console noise", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const user = userEvent.setup();
     render(<Home />);
 
     await user.click(screen.getByRole("button", { name: "Add" }));
     await user.type(screen.getByLabelText("New task"), "   ");
     await user.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.change(screen.getByLabelText("New task"), { target: { value: "\t" } });
+    await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(
       screen.getByText("No tasks yet. Add one above to get started."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(consoleWarn).not.toHaveBeenCalled();
   });
 });
 
