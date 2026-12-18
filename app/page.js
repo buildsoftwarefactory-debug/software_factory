@@ -70,6 +70,10 @@ export default function Home() {
     setTasks(tasks.filter((task) => task.id !== id));
   }
 
+  function clearCompleted() {
+    setTasks(tasks.filter((task) => !task.completed));
+  }
+
   function startEdit(task) {
     setEditingId(task.id);
     setEditDraft(task.text);
@@ -168,7 +172,14 @@ export default function Home() {
 
         {tasks.length > 0 && (
           <footer className="status">
-            {remaining} of {tasks.length} remaining
+            <span>
+              {remaining} of {tasks.length} remaining
+            </span>
+            {tasks.some((task) => task.completed) && (
+              <button type="button" className="clear-completed-btn" onClick={clearCompleted}>
+                Clear completed
+              </button>
+            )}
           </footer>
         )}
       </section>
