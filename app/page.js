@@ -1,13 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "todo-app.tasks";
+
+// randomUUID is only available in secure contexts (HTTPS or localhost) and can
+// throw; any failure falls back to a locally generated id.
+function newTaskId(tasks) {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return fallbackTaskId(tasks);
+  }
+}
+
+function fallbackTaskId(tasks) {
+  const taken = new Set(tasks.map((task) => task.id));
+  let id = `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  while (taken.has(id)) {
+    id = `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
+  return id;
+}
 
 export default function Home() {
   const [tasks, setTasks] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editDraft, setEditDraft] = useState("");
+  const editInputRef = useRef(null);
 
   useEffect(() => {
     try {
@@ -18,6 +40,10 @@ export default function Home() {
     }
     setLoaded(true);
   }, []);
+
+  useEffect(() => {
+    if (editingId !== null) editInputRef.current?.focus();
+  }, [editingId]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -32,7 +58,7 @@ export default function Home() {
     event.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    setTasks([...tasks, { id: crypto.randomUUID(), text, completed: false }]);
+    setTasks([...tasks, { id: newTaskId(tasks), text, completed: false }]);
     setDraft("");
   }
 
@@ -46,6 +72,23 @@ export default function Home() {
 
   function clearCompleted() {
     setTasks(tasks.filter((task) => !task.completed));
+  }
+
+  function startEdit(task) {
+    setEditingId(task.id);
+    setEditDraft(task.text);
+  }
+
+  function saveEdit(event) {
+    event.preventDefault();
+    const text = editDraft.trim();
+    if (!text) return;
+    setTasks(tasks.map((task) => (task.id === editingId ? { ...task, text } : task)));
+    setEditingId(null);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
   }
 
   const remaining = tasks.filter((task) => !task.completed).length;
@@ -75,22 +118,53 @@ export default function Home() {
           <ul className="task-list">
             {tasks.map((task) => (
               <li key={task.id} className={task.completed ? "task completed" : "task"}>
-                <label className="task-main">
-                  <input
-                    type="checkbox"
-                    checked={task.completed}
-                    onChange={() => toggleTask(task.id)}
-                  />
-                  <span className="task-text">{task.text}</span>
-                </label>
-                <button
-                  type="button"
-                  className="delete-btn"
-                  onClick={() => deleteTask(task.id)}
-                  aria-label={`Delete "${task.text}"`}
-                >
-                  Delete
-                </button>
+                {task.id === editingId ? (
+                  <form className="edit-form" onSubmit={saveEdit}>
+                    <input
+                      ref={editInputRef}
+                      type="text"
+                      value={editDraft}
+                      onChange={(event) => setEditDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") cancelEdit();
+                      }}
+                      aria-label="Edited task"
+                    />
+                    <button type="submit">Save</button>
+                    <button type="button" onClick={cancelEdit}>
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <label className="task-main">
+                      <input
+                        type="checkbox"
+                        checked={task.completed}
+                        onChange={() => toggleTask(task.id)}
+                      />
+                      <span className="task-text">{task.text}</span>
+                    </label>
+                    <div className="task-actions">
+                      <button
+                        type="button"
+                        className="edit-btn"
+                        onClick={() => startEdit(task)}
+                        aria-label={`Edit "${task.text}"`}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="delete-btn"
+                        onClick={() => deleteTask(task.id)}
+                        aria-label={`Delete "${task.text}"`}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </>
+                )}
               </li>
             ))}
           </ul>
