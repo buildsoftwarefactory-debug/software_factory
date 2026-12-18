@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "todo-app.tasks";
 
@@ -27,6 +27,9 @@ export default function Home() {
   const [tasks, setTasks] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editDraft, setEditDraft] = useState("");
+  const editInputRef = useRef(null);
 
   useEffect(() => {
     try {
@@ -37,6 +40,10 @@ export default function Home() {
     }
     setLoaded(true);
   }, []);
+
+  useEffect(() => {
+    if (editingId !== null) editInputRef.current?.focus();
+  }, [editingId]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -61,6 +68,23 @@ export default function Home() {
 
   function deleteTask(id) {
     setTasks(tasks.filter((task) => task.id !== id));
+  }
+
+  function startEdit(task) {
+    setEditingId(task.id);
+    setEditDraft(task.text);
+  }
+
+  function saveEdit(event) {
+    event.preventDefault();
+    const text = editDraft.trim();
+    if (!text) return;
+    setTasks(tasks.map((task) => (task.id === editingId ? { ...task, text } : task)));
+    setEditingId(null);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
   }
 
   const remaining = tasks.filter((task) => !task.completed).length;
@@ -90,22 +114,53 @@ export default function Home() {
           <ul className="task-list">
             {tasks.map((task) => (
               <li key={task.id} className={task.completed ? "task completed" : "task"}>
-                <label className="task-main">
-                  <input
-                    type="checkbox"
-                    checked={task.completed}
-                    onChange={() => toggleTask(task.id)}
-                  />
-                  <span className="task-text">{task.text}</span>
-                </label>
-                <button
-                  type="button"
-                  className="delete-btn"
-                  onClick={() => deleteTask(task.id)}
-                  aria-label={`Delete "${task.text}"`}
-                >
-                  Delete
-                </button>
+                {task.id === editingId ? (
+                  <form className="edit-form" onSubmit={saveEdit}>
+                    <input
+                      ref={editInputRef}
+                      type="text"
+                      value={editDraft}
+                      onChange={(event) => setEditDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") cancelEdit();
+                      }}
+                      aria-label="Edited task"
+                    />
+                    <button type="submit">Save</button>
+                    <button type="button" onClick={cancelEdit}>
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <label className="task-main">
+                      <input
+                        type="checkbox"
+                        checked={task.completed}
+                        onChange={() => toggleTask(task.id)}
+                      />
+                      <span className="task-text">{task.text}</span>
+                    </label>
+                    <div className="task-actions">
+                      <button
+                        type="button"
+                        className="edit-btn"
+                        onClick={() => startEdit(task)}
+                        aria-label={`Edit "${task.text}"`}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="delete-btn"
+                        onClick={() => deleteTask(task.id)}
+                        aria-label={`Delete "${task.text}"`}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </>
+                )}
               </li>
             ))}
           </ul>
