@@ -4,6 +4,25 @@ import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "todo-app.tasks";
 
+// randomUUID is only available in secure contexts (HTTPS or localhost) and can
+// throw; any failure falls back to a locally generated id.
+function newTaskId(tasks) {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return fallbackTaskId(tasks);
+  }
+}
+
+function fallbackTaskId(tasks) {
+  const taken = new Set(tasks.map((task) => task.id));
+  let id = `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  while (taken.has(id)) {
+    id = `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
+  return id;
+}
+
 export default function Home() {
   const [tasks, setTasks] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -32,7 +51,7 @@ export default function Home() {
     event.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    setTasks([...tasks, { id: crypto.randomUUID(), text, completed: false }]);
+    setTasks([...tasks, { id: newTaskId(tasks), text, completed: false }]);
     setDraft("");
   }
 

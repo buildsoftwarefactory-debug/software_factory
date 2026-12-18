@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
 afterEach(() => {
@@ -83,5 +83,56 @@ describe("Todo app", () => {
       screen.getByText("No tasks yet. Add one above to get started."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+});
+
+describe("Todo app task ids", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("uses crypto.randomUUID when it exists", async () => {
+    const user = userEvent.setup();
+    const randomUUID = vi.fn(() => "uuid-from-crypto");
+    vi.stubGlobal("crypto", { randomUUID });
+    render(<Home />);
+
+    await addTask(user, "Buy milk");
+
+    expect(randomUUID).toHaveBeenCalled();
+    const stored = JSON.parse(window.localStorage.getItem("todo-app.tasks"));
+    expect(stored[0].id).toBe("uuid-from-crypto");
+  });
+
+  it("falls back to unique local ids when randomUUID is undefined", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("crypto", { randomUUID: undefined });
+    render(<Home />);
+
+    await addTask(user, "First");
+    await addTask(user, "Second");
+
+    expect(screen.getByText("First")).toBeInTheDocument();
+    expect(screen.getByText("Second")).toBeInTheDocument();
+    const stored = JSON.parse(window.localStorage.getItem("todo-app.tasks"));
+    expect(stored).toHaveLength(2);
+    expect(stored[0].id).not.toBe(stored[1].id);
+  });
+
+  it("falls back when randomUUID throws", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("crypto", {
+      randomUUID: () => {
+        throw new TypeError("randomUUID is not available");
+      },
+    });
+    render(<Home />);
+
+    await addTask(user, "Buy milk");
+
+    expect(screen.getByText("Buy milk")).toBeInTheDocument();
+    const stored = JSON.parse(window.localStorage.getItem("todo-app.tasks"));
+    expect(stored).toHaveLength(1);
+    expect(typeof stored[0].id).toBe("string");
   });
 });
