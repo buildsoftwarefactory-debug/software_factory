@@ -85,3 +85,60 @@ describe("Todo app", () => {
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 });
+
+describe("Todo app clear completed", () => {
+  it("removes completed tasks and keeps the rest", async () => {
+    const user = userEvent.setup();
+    render(<Home />);
+    await addTask(user, "Buy milk");
+    await addTask(user, "Walk dog");
+    await addTask(user, "Read book");
+
+    await user.click(screen.getByRole("checkbox", { name: "Buy milk" }));
+    await user.click(screen.getByRole("checkbox", { name: "Walk dog" }));
+    await user.click(screen.getByRole("button", { name: "Clear completed" }));
+
+    expect(screen.queryByText("Buy milk")).not.toBeInTheDocument();
+    expect(screen.queryByText("Walk dog")).not.toBeInTheDocument();
+    expect(screen.getByText("Read book")).toBeInTheDocument();
+    expect(screen.getByText("1 of 1 remaining")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Clear completed" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("persists the removal across a reload", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<Home />);
+    await addTask(user, "Buy milk");
+    await addTask(user, "Read book");
+    await user.click(screen.getByRole("checkbox", { name: "Buy milk" }));
+    await user.click(screen.getByRole("button", { name: "Clear completed" }));
+    unmount(); // Leave the page...
+
+    render(<Home />); // ...and reload it: the removal sticks.
+    expect(screen.queryByText("Buy milk")).not.toBeInTheDocument();
+    expect(screen.getByText("Read book")).toBeInTheDocument();
+    expect(screen.getByText("1 of 1 remaining")).toBeInTheDocument();
+  });
+
+  it("hides the control while no task is completed", async () => {
+    const user = userEvent.setup();
+    render(<Home />);
+    await addTask(user, "Buy milk");
+
+    expect(
+      screen.queryByRole("button", { name: "Clear completed" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: "Buy milk" }));
+    expect(
+      screen.getByRole("button", { name: "Clear completed" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: "Buy milk" }));
+    expect(
+      screen.queryByRole("button", { name: "Clear completed" }),
+    ).not.toBeInTheDocument();
+  });
+});

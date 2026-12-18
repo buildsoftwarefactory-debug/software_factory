@@ -44,6 +44,10 @@ export default function Home() {
     setTasks(tasks.filter((task) => task.id !== id));
   }
 
+  function clearCompleted() {
+    setTasks(tasks.filter((task) => !task.completed));
+  }
+
   const remaining = tasks.filter((task) => !task.completed).length;
 
   return (
@@ -94,7 +98,14 @@ export default function Home() {
 
         {tasks.length > 0 && (
           <footer className="status">
-            {remaining} of {tasks.length} remaining
+            <span>
+              {remaining} of {tasks.length} remaining
+            </span>
+            {tasks.some((task) => task.completed) && (
+              <button type="button" className="clear-completed-btn" onClick={clearCompleted}>
+                Clear completed
+              </button>
+            )}
           </footer>
         )}
       </section>
