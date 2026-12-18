@@ -14,6 +14,15 @@ async function addTask(user, text) {
 }
 
 describe("Todo app", () => {
+  it("gives the new-task input the placeholder text \"What needs doing?\"", () => {
+    render(<Home />);
+
+    expect(screen.getByLabelText("New task")).toHaveAttribute(
+      "placeholder",
+      "What needs doing?",
+    );
+  });
+
   it("adds a task", async () => {
     const user = userEvent.setup();
     render(<Home />);
